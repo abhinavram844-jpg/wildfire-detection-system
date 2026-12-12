@@ -5,7 +5,7 @@ from PIL import Image
 
 model = models.resnet18(weights=None)
 model.fc = torch.nn.Linear(model.fc.in_features, 2)
-model.load_state_dict(torch.load("wildfire_model.pth"))
+model.load_state_dict(torch.load("wildfire_model.pth", map_location="cpu"))  # works on machines without a GPU (e.g. Raspberry Pi)
 
 model.eval()
 
@@ -14,7 +14,7 @@ transform = transforms.Compose([
     transforms.ToTensor()
 ])
 
-image = Image.open(sys.argv[1])
+image = Image.open(sys.argv[1]).convert("RGB")  # handles PNGs with transparency and grayscale images
 image = transform(image)
 image = image.unsqueeze(0)
 

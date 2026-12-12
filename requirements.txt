@@ -1,6 +1,6 @@
 torch
 torchvision
 Pillow
-sckit-learn
+scikit-learn
 twilio
 python-dotenv

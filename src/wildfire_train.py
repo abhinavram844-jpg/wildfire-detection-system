@@ -16,10 +16,10 @@ train_loader = DataLoader(train_dataset, batch_size = 32, shuffle = True)
 val_loader = DataLoader(val_dataset, batch_size = 32, shuffle = False)
 
 model = models.resnet18(weights = "DEFAULT") #Using a pre-trained ResNet-18 model with default weights
-model.fc = nn.Linear(model.fc.in_features, 2) #Modifying the final fully
+model.fc = nn.Linear(model.fc.in_features, 2) #Replacing the final fully connected layer with a 2-class output (no_smoke, smoke)
 
 for parameter in model.parameters():
-    parameter.requires_grad = False #Allowing all parameters to be trainable
+    parameter.requires_grad = False #Freezing all pretrained parameters
     
 for parameter in model.layer4.parameters():
     parameter.requires_grad = True #Allowing parameters in layer 4 to be trainable
@@ -28,7 +28,7 @@ for parameter in model.fc.parameters():
     parameter.requires_grad = True #Ensuring the final layer is trainable
     
 loss_function = nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam([{"params": model.layer4.parameters(), "lr": 0.0001}, {"params": model.fc.parameters(), "lr":0.001 }]) #Using Adam optimizer for the final layer with a learning rate of 0.001
+optimizer = torch.optim.Adam([{"params": model.layer4.parameters(), "lr": 0.0001}, {"params": model.fc.parameters(), "lr":0.001 }]) #Adam optimizer: smaller learning rate (0.0001) for layer 4, larger (0.001) for the new final layer
 
 for epoch in range(5):
     model.train() #Setting the model to training mode
