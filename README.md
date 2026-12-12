@@ -10,7 +10,7 @@ The system has three parts:
 
 | Part | What it does | Status |
 |---|---|---|
-| 🧠 **AI smoke detection** | A fine-tuned ResNet-18 classifies camera images as **smoke** or **no smoke** | ✅ Trained and tested |
+| 🧠 **AI smoke detection** | A fine-tuned ResNet-18 classifies camera images as **smoke** or **no smoke** | ✅ **96.3% test accuracy** |
 | 🌡️ **Environmental sensors** | An Arduino reads temperature, humidity (DHT-22) and smoke/gas levels (MQ-2) and shows them on an LCD | ✅ Built and working |
 | 📲 **SMS alerts** | Sends a text message alert through Twilio | ✅ Working as a module |
 
@@ -46,6 +46,22 @@ The project uses **transfer learning** with a ResNet-18 convolutional neural net
 - Images are resized to 224 × 224
 - The dataset is split **80% train / 10% validation / 10% test**, so the test set is never seen during training
 
+### Dataset
+
+The model was trained on the smoke / no-smoke classification images from the **[AI For Mankind Wildfire Smoke Dataset](https://github.com/aiformankind/wildfire-smoke-dataset)**, which is built from public-domain camera images from **[HPWREN](https://hpwren.ucsd.edu/)** (High Performance Wireless Research and Education Network) in Southern California. About 1,350 images were used, split 80 / 10 / 10 into training, validation and test sets.
+
+Credit to **AI For Mankind** and **HPWREN** for making this data available. AI For Mankind's annotated datasets are shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The full dataset is not included in this repository; download it from the link above.
+
+### Sample images
+
+The [`samples/`](samples/) folder has 10 example images (5 `smoke`, 5 `no_smoke`) from one HPWREN camera on Big Black Mountain, captured from 40 minutes before a fire started to 39 minutes after. Zoomed in on where the smoke appears:
+
+<p align="center">
+  <img src="media/smoke_timeline.jpg" width="100%" alt="The same camera view before ignition and 5, 17 and 39 minutes after, showing smoke growing">
+</p>
+
+Early smoke is faint. At 5 minutes it is barely visible to the human eye, and catching it that early is what makes the detection useful.
+
 ### Training pipeline
 
 ```text
@@ -71,6 +87,27 @@ False Positive Analysis
 ```
 
 After testing, the script prints the **confusion matrix** and lists every **false positive** (a no-smoke image predicted as smoke), which makes it easy to see what kinds of images confuse the model.
+
+### 📊 Results
+
+The model was trained twice on the same split to check that results are consistent:
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Validation accuracy | 95.5% | 95.5% |
+| **Test accuracy** | **94.8%** | **96.3%** |
+
+**Confusion matrix (Run 2, 135 unseen test images):**
+
+| | Predicted `no_smoke` | Predicted `smoke` |
+|---|---|---|
+| **Actual `no_smoke`** (63) | 60 | 3 |
+| **Actual `smoke`** (72) | 2 | 70 |
+
+- **97.2% of smoke images detected** (70 of 72). Missed smoke is the costliest mistake for a wildfire system.
+- **3 false alarms** out of 63 smoke-free images.
+
+**False positive analysis.** Two images were flagged as smoke in *both* runs: `1563228503_+01380.jpg` and `1564869219_+00000.jpg`. The number in each file name is the time relative to ignition, and both were taken **at or after the fire started** (+0 s and +23 min), even though they are labeled `no_smoke`. Some of these "mistakes" may be early smoke the model caught, which points to label noise in the dataset rather than model errors.
 
 ---
 
@@ -143,13 +180,14 @@ wildfire-detection-system/
 │   ├── wildfire_train.py     # Trains and evaluates the ResNet-18 model
 │   ├── predict.py            # Classifies a single image with a confidence score
 │   └── SMS.py                # Sends SMS alerts through Twilio
+├── samples/                  # 10 example images from the dataset (smoke / no_smoke)
 ├── media/                    # Photos used in this README
 ├── .env.example              # Template for Twilio settings (copy to .env)
 ├── requirements.txt
 └── .gitignore
 ```
 
-The dataset, the trained model (`wildfire_model.pth`) and `.env` are not included in the repository.
+The full dataset and `.env` are not included in the repository. The trained model (`wildfire_model.pth`) is available on the [Releases page](https://github.com/abhinavram844-jpg/wildfire-detection-system/releases).
 
 ---
 
@@ -170,11 +208,16 @@ python3 src/split_dataset.py
 python3 src/wildfire_train.py
 ```
 
+**Or skip training:** download the trained model `wildfire_model.pth` (Run 2) from the [Releases page](https://github.com/abhinavram844-jpg/wildfire-detection-system/releases) and put it in the main project folder.
+
 **4. Classify an image**
 ```bash
 python3 src/predict.py path/to/image.jpg
 ```
-It prints the predicted class (`smoke` or `no_smoke`) and a confidence score.
+It prints the predicted class (`smoke` or `no_smoke`) and a confidence score. You can try it on the sample images, for example:
+```bash
+python3 src/predict.py samples/smoke/smoke_17min_after.jpg
+```
 
 **5. Run the sensor module.** Open `arduino/sensor_readings/sensor_readings.ino` in the Arduino IDE, install the two libraries, upload it to the UNO, and open the Serial Monitor at 9600 baud.
 
